@@ -112,10 +112,6 @@ flowchart TD
 - [ ] Prometheus + Grafana observability stack: cluster health, operator metrics, RAG metrics
 - [ ] OPA/Gatekeeper admission policies
 
-**Certifications**
-- [ ] CKA — target May 2026
-- [ ] HashiCorp Terraform Associate — target May 2026
-
 ## Contact
 
-Yuval Ripkin. Backend engineer with 4 years at Bank Hapoalim, now focused on platform engineering and infrastructure. Questions or feedback: yuval.ripkin@gmail.com
+Questions or feedback: yuval.ripkin@gmail.com

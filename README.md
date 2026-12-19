@@ -24,6 +24,7 @@ flowchart TD
         OPR[platformpilot-operator\nGo source]
         MAN[platformpilot-manifests\nArgoCD-managed YAMLs]
         INF[platformpilot-infra\nTerraform modules]
+        RAGREPO[platformpilot-rag\nFastAPI RAG service]
     end
 
     subgraph CI ["GitHub Actions CI"]
@@ -39,6 +40,7 @@ flowchart TD
         subgraph EKS ["EKS Cluster"]
             ARGO[ArgoCD]
             OP[DevEnvironment Operator]
+            RAGSVC[RAG service\nFastAPI + local embeddings]
             subgraph ENV ["On CR creation"]
                 NS[Namespace]
                 RBAC[RBAC\nRole + RoleBinding]
@@ -59,6 +61,8 @@ flowchart TD
     INF -->|provisions| EKS
     INF -->|provisions| RDS
     INF -->|provisions| ECR
+    RAGREPO --> RAGSVC
+    RAGSVC -->|pgvector retrieval| RDS
     OP -->|reconciles| NS
     NS --> RBAC --> QUOTA --> NETPOL
 ```
@@ -67,10 +71,10 @@ flowchart TD
 
 | Repository | Purpose | Stack |
 |---|---|---|
-| [platformpilot-operator](https://github.com/yuvalRipkin/platformpilot-operator) | Custom Kubernetes Operator that reconciles `DevEnvironment` CRs into namespaces, RBAC, quotas, and network isolation | Go, controller-runtime, Prometheus |
+| [platformpilot-operator](https://github.com/yuvalRipkin/platformpilot-operator) | Custom Kubernetes Operator that reconciles `DevEnvironment` CRs into namespaces, RBAC, quotas, and network isolation | Go, controller-runtime |
 | [platformpilot-infra](https://github.com/yuvalRipkin/platformpilot-infra) | Terraform modules for all AWS infrastructure: VPC, EKS managed node groups, RDS PostgreSQL with pgvector extension, ECR | Terraform, AWS (EKS, RDS, VPC, KMS, S3, DynamoDB) |
-| [platformpilot-manifests](https://github.com/yuvalRipkin/platformpilot-manifests) | GitOps source of truth: ArgoCD Application CRDs, Helm value overrides, environment-specific patches | YAML, Kustomize/Helm, ArgoCD |
-| platformpilot-assistant *(planned)* | RAG-powered Slack bot that answers platform questions by querying ingested runbooks and architecture docs | Python, FastAPI, LangChain, pgvector, Slack Bolt |
+| [platformpilot-manifests](https://github.com/yuvalRipkin/platformpilot-manifests) | GitOps source of truth: a single ArgoCD Application syncing the operator bundle (rendered from the operator's Kustomize build); environment overlays and app-of-apps are planned, not yet implemented | YAML, ArgoCD |
+| [platformpilot-rag](https://github.com/yuvalRipkin/platformpilot-rag) | RAG service over platform knowledge: markdown ingestion, local MiniLM embeddings, pgvector retrieval, grounded cited answers from Claude, Prometheus metrics, and a benchmarked bounded-thread-pool design for CPU-bound inference. A Slack interface is planned; the service itself is built and tested | Python, FastAPI, asyncpg, pgvector, Prometheus |
 
 ## Key technical decisions
 
@@ -105,11 +109,13 @@ flowchart TD
 - [x] Remote state backend: S3 + DynamoDB locking
 - [x] Kubernetes Operator: `DevEnvironment` CRD, reconciliation loop, finalizers, owner references, status conditions
 - [x] GitHub Actions CI: golangci-lint, go test, Trivy, OIDC-federated ECR push
-- [x] ArgoCD GitOps: manifest repo separation, app-of-apps pattern
+- [x] ArgoCD GitOps: manifest repo separation, automated sync with prune and self-heal (single Application today; app-of-apps planned)
+- [x] RAG service: FastAPI ingestion/retrieval/grounded answers over pgvector, local embeddings, Alembic migrations, Prometheus metrics, concurrency benchmarked under cgroup CPU quotas
 
 **In progress**
-- [ ] RAG Platform Assistant: FastAPI + pgvector + Slack Bolt, Ollama for local LLM
-- [ ] Prometheus + Grafana observability stack: cluster health, operator metrics, RAG metrics
+- [ ] Slack interface over the RAG service (the service is built; the bot front-end is not)
+- [ ] Grafana dashboards and cluster-level observability (the RAG service already exposes Prometheus metrics; operator custom metrics and dashboards are not built yet)
+- [ ] App-of-apps and environment overlays in the manifests repo; sync waves
 - [ ] OPA/Gatekeeper admission policies
 
 ## Contact
